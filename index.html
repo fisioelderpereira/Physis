@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Fisioterapia — Controle de Atendimentos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0; --card:#fff; --border:#e4e2db; --text:#1a1917; --text2:#6b6960;
+  --text3:#9b988e; --accent:#0c447c; --accent-light:#e6f1fb;
+  --success:#0f6e56; --success-bg:#e1f5ee;
+  --danger:#8b1f1f; --danger-bg:#fceaea;
+  --warning-bg:#fef3e2;
+  --weekend:#eaeae8; --holiday-bg:#fcebeb;
+  --closed-bg:#f0ede8;
+  --nc:#eeedfe; --mc:#e1f5ee; --np:#faeeda; --mp:#fbeaf0;
+  --radius:12px; --radius-sm:8px;
+  --shadow:0 1px 3px rgba(0,0,0,.08);
+  --sheet-radius:20px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:15px; line-height:1.5; overscroll-behavior:none;}
+button{cursor:pointer; font-family:inherit; font-size:inherit;}
+input,select,textarea{font-family:inherit; font-size:inherit;}
+
+/* ── TOP BAR ── */
+.topbar{
+  position:sticky; top:0; z-index:100;
+  background:var(--accent); color:#fff;
+  display:flex; align-items:center; gap:8px;
+  padding:12px 16px; box-shadow:0 1px 4px rgba(0,0,0,.15);
+}
+.topbar h1{flex:1; font-size:16px; font-weight:600; margin:0;}
+.topbar .nav-btn{
+  background:rgba(255,255,255,.15); border:none; color:#fff;
+  border-radius:8px; padding:6px 12px; font-size:14px; font-weight:600;
+}
+.topbar .nav-btn:active{background:rgba(255,255,255,.3);}
+.topbar .month-label{font-size:15px; font-weight:600; min-width:110px; text-align:center;}
+
+/* ── TABS ── */
+.tabs{
+  display:flex; background:var(--card); border-bottom:1px solid var(--border);
+  position:sticky; top:52px; z-index:99;
+}
+.tab-btn{
+  flex:1; background:none; border:none; padding:11px 4px;
+  font-size:13px; color:var(--text2); border-bottom:2px solid transparent;
+}
+.tab-btn.active{color:var(--accent); border-bottom-color:var(--accent); font-weight:600;}
+.tab-panel{display:none; padding:0;}
+.tab-panel.active{display:block;}
+
+/* ── STATUS ── */
+.status-bar{font-size:11px; color:var(--text3); padding:6px 16px; text-align:center;}
+
+/* ── MONTH SUMMARY STRIP ── */
+.month-strip{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:8px;
+  padding:12px 16px 0;
+}
+.strip-card{
+  background:var(--card); border-radius:var(--radius-sm); padding:10px 12px;
+  box-shadow:var(--shadow);
+}
+.strip-card .lbl{font-size:11px; color:var(--text2); margin:0 0 2px;}
+.strip-card .val{font-size:15px; font-weight:600; margin:0;}
+.strip-extra{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; padding:8px 16px 0;}
+
+/* ── RATES QUICK ACCESS ── */
+.rates-bar{
+  background:var(--card); margin:12px 16px; border-radius:var(--radius);
+  padding:12px 14px; box-shadow:var(--shadow);
+}
+.rates-bar summary{font-size:13px; font-weight:600; cursor:pointer; color:var(--text2);}
+.rates-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px;}
+.rate-item label{display:block; font-size:11px; color:var(--text2); margin-bottom:3px;}
+.rate-item .inputs{display:flex; gap:6px;}
+.rate-item input{width:64px; padding:5px 7px; border:1px solid var(--border);
+  border-radius:6px; font-size:13px;}
+
+/* ── DAY LIST ── */
+.day-list{padding:12px 16px; display:flex; flex-direction:column; gap:8px;}
+
+.day-card{
+  background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+  overflow:hidden;
+}
+.day-card.weekend{background:var(--weekend); opacity:.7;}
+.day-card.closed{background:var(--closed-bg);}
+
+.day-header{
+  display:flex; align-items:center; gap:10px; padding:12px 14px;
+  cursor:pointer; user-select:none;
+}
+.day-header:active{background:#f8f7f3;}
+.day-date{font-weight:600; font-size:14px; flex:1;}
+.day-meta{font-size:12px; color:var(--text2);}
+.day-chevron{color:var(--text3); font-size:12px; transition:transform .15s;}
+.day-card.open .day-chevron{transform:rotate(90deg);}
+.day-body{display:none; padding:0 14px 14px;}
+.day-card.open .day-body{display:block;}
+
+.day-tag{font-size:11px; padding:2px 8px; border-radius:6px; background:#f0ede8; color:var(--text2);}
+.day-tag.holiday{background:var(--holiday-bg); color:#8b1f1f;}
+.day-tag.closed-tag{background:#e0ddd8; color:var(--text2);}
+
+/* ── CLOSE DAY CONTROLS ── */
+.close-day-row{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
+.close-day-row select{flex:1; padding:7px 10px; border:1px solid var(--border);
+  border-radius:var(--radius-sm); font-size:13px; background:var(--card);}
+.close-day-row button{padding:7px 14px; border-radius:var(--radius-sm);
+  border:1px solid var(--border); background:var(--danger-bg); color:var(--danger); font-size:13px;}
+.closed-reason{
+  background:var(--closed-bg); border-radius:var(--radius-sm);
+  padding:10px 12px; font-size:13px; color:var(--text2);
+  display:flex; justify-content:space-between; align-items:center; margin-top:8px;
+}
+.reopen-btn{font-size:12px; background:none; border:1px solid var(--border);
+  border-radius:6px; padding:4px 10px; color:var(--text2);}
+
+/* ── HOUR SECTIONS ── */
+.hour-section{margin-top:12px;}
+.hour-label{font-size:11px; font-weight:600; color:var(--text3);
+  text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px;}
+.slots-list{display:flex; flex-direction:column; gap:6px;}
+
+/* ── SLOT CARD ── */
+.slot-card{
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  padding:10px 12px; display:flex; align-items:center; gap:10px;
+  background:var(--card); cursor:pointer; transition:background .1s;
+}
+.slot-card:active{background:#f8f7f3;}
+.slot-card.filled{background:var(--card);}
+.slot-card.present{background:var(--success-bg); border-color:#b2ddc8;}
+
+.slot-num{font-size:12px; color:var(--text3); min-width:18px;}
+.slot-info{flex:1;}
+.slot-name{font-size:14px; font-weight:500; margin:0 0 1px;}
+.slot-type-pill{font-size:11px; padding:1px 7px; border-radius:5px; display:inline-block;}
+.pill-NC{background:var(--nc); color:#3c3489;}
+.pill-MC{background:var(--mc); color:#085041;}
+.pill-NP{background:var(--np); color:#633806;}
+.pill-MP{background:var(--mp); color:#72243e;}
+.slot-empty{font-size:13px; color:var(--text3);}
+.slot-present-badge{font-size:12px; font-weight:600; color:var(--success);}
+.slot-actions{display:flex; flex-direction:column; align-items:flex-end; gap:4px;}
+.slot-value{font-size:12px; font-weight:600; color:var(--success);}
+
+/* ── BOTTOM SHEET ── */
+.sheet-overlay{
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,.4);
+  z-index:200; align-items:flex-end;
+}
+.sheet-overlay.open{display:flex;}
+.sheet{
+  background:var(--card); border-radius:var(--sheet-radius) var(--sheet-radius) 0 0;
+  width:100%; max-height:90vh; overflow-y:auto; padding:20px 20px 40px;
+  animation:slideUp .2s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)} to{transform:translateY(0)}}
+.sheet-handle{width:36px; height:4px; background:#ddd; border-radius:2px;
+  margin:0 auto 16px;}
+.sheet-title{font-size:16px; font-weight:600; margin:0 0 16px;}
+.sheet-field{margin-bottom:12px;}
+.sheet-field label{display:block; font-size:12px; color:var(--text2); margin-bottom:4px;}
+.sheet-field input,.sheet-field select{
+  width:100%; padding:10px 12px; border:1px solid var(--border);
+  border-radius:var(--radius-sm); font-size:15px; background:var(--bg);
+}
+.sheet-field input:focus,.sheet-field select:focus{
+  outline:2px solid var(--accent); border-color:var(--accent);}
+
+.suggest-list{
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  margin-top:4px; background:var(--card); max-height:180px; overflow-y:auto;
+}
+.suggest-item{
+  padding:10px 12px; display:flex; justify-content:space-between;
+  align-items:center; cursor:pointer; border-bottom:1px solid var(--border);
+}
+.suggest-item:last-child{border-bottom:none;}
+.suggest-item:active{background:#f8f7f3;}
+.suggest-item .sname{font-size:14px;}
+
+.presence-toggle{
+  display:flex; align-items:center; gap:12px;
+  background:var(--bg); border-radius:var(--radius-sm); padding:12px 14px;
+  margin-bottom:12px;
+}
+.presence-toggle span{flex:1; font-size:15px;}
+.toggle-switch{
+  position:relative; width:48px; height:26px; flex-shrink:0;
+}
+.toggle-switch input{opacity:0; width:0; height:0;}
+.toggle-track{
+  position:absolute; inset:0; background:#ccc; border-radius:13px;
+  transition:background .2s; cursor:pointer;
+}
+.toggle-switch input:checked + .toggle-track{background:var(--success);}
+.toggle-track::after{
+  content:''; position:absolute; width:20px; height:20px; background:#fff;
+  border-radius:50%; top:3px; left:3px; transition:transform .2s;
+}
+.toggle-switch input:checked + .toggle-track::after{transform:translateX(22px);}
+
+.copy-week-btn{
+  width:100%; padding:11px; border:1px dashed var(--border);
+  border-radius:var(--radius-sm); background:none; color:var(--text2);
+  font-size:14px; margin-bottom:12px;
+}
+
+.sheet-actions{display:flex; gap:8px; margin-top:4px;}
+.sheet-actions button{
+  flex:1; padding:13px; border-radius:var(--radius-sm); border:none;
+  font-size:15px; font-weight:600;
+}
+.btn-save{background:var(--accent); color:#fff;}
+.btn-save:active{background:#0a3a6b;}
+.btn-clear{background:var(--bg); color:var(--danger); border:1px solid var(--border) !important;
+  border:none;}
+.btn-clear:active{background:var(--danger-bg);}
+
+/* ── FECHAMENTO TAB ── */
+.closing-container{padding:12px 16px;}
+.closing-container .toolbar{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+.btn-primary{
+  background:var(--accent); color:#fff; border:none;
+  border-radius:var(--radius-sm); padding:10px 16px; font-size:14px; font-weight:600;
+}
+.btn-secondary{
+  background:var(--card); color:var(--text); border:1px solid var(--border);
+  border-radius:var(--radius-sm); padding:10px 16px; font-size:14px;
+}
+.export-period{
+  background:var(--card); border-radius:var(--radius); padding:12px 14px;
+  margin-bottom:12px; box-shadow:var(--shadow);
+}
+.export-period label{font-size:12px; color:var(--text2); margin-bottom:4px; display:block;}
+.export-period .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+.export-period input[type=month]{
+  padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-sm);
+  font-size:14px; background:var(--bg);
+}
+
+.month-preview{margin-bottom:16px;}
+.month-preview-title{font-size:14px; font-weight:600; margin:0 0 8px;}
+.preview-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+table.pgrid{border-collapse:collapse; font-size:11px; white-space:nowrap; min-width:100%;}
+table.pgrid th,table.pgrid td{border:1px solid var(--border); padding:4px 6px; text-align:center;}
+table.pgrid th.nc{text-align:left; min-width:130px; white-space:normal;}
+table.pgrid th.tc{min-width:30px;}
+table.pgrid thead th{background:var(--accent); color:#fff; font-weight:600;}
+table.pgrid td.dp{background:var(--success-bg); font-weight:600;}
+table.pgrid td.dw{background:#eaeaea; color:#bbb;}
+table.pgrid td.dh{background:var(--holiday-bg); color:#bbb;}
+table.pgrid td.dc{background:var(--closed-bg); color:var(--text3); font-size:10px;}
+table.pgrid tr.sec td{background:#f1efe8; font-weight:600; text-align:left;}
+table.pgrid tr.div-row td{background:#333; padding:1px; border:none;}
+table.pgrid tr.tot td{background:var(--nc); font-weight:600;}
+
+.legend-block{
+  background:var(--card); border-radius:var(--radius); padding:12px 14px;
+  margin-top:16px; box-shadow:var(--shadow);
+}
+.legend-block h3{font-size:13px; font-weight:600; margin:0 0 8px;}
+.legend-row{display:flex; gap:8px; align-items:center; margin-bottom:6px; font-size:12px;}
+.legend-dot{width:16px; height:16px; border-radius:3px; flex-shrink:0;}
+
+/* ── PATIENTS TAB ── */
+.patients-container{padding:12px 16px;}
+.known-list{display:flex; flex-direction:column; gap:6px; margin-top:10px;}
+.known-item{
+  background:var(--card); border-radius:var(--radius-sm); padding:10px 12px;
+  display:flex; align-items:center; gap:10px; box-shadow:var(--shadow);
+}
+.known-item-info{flex:1;}
+.known-item-name{font-size:14px; font-weight:500;}
+.known-item-type{font-size:12px; color:var(--text2);}
+.known-item-count{font-size:12px; color:var(--text3);}
+.del-btn{background:none; border:none; color:var(--text3); font-size:18px; padding:4px 8px;}
+
+/* ── BACKUP TAB ── */
+.backup-container{padding:12px 16px; display:flex; flex-direction:column; gap:10px;}
+.backup-card{
+  background:var(--card); border-radius:var(--radius); padding:14px;
+  box-shadow:var(--shadow);
+}
+.backup-card h3{font-size:14px; font-weight:600; margin:0 0 6px;}
+.backup-card p{font-size:13px; color:var(--text2); margin:0 0 10px;}
+
+/* ── PRINT ── */
+@media print{
+  @page{size:A4 landscape; margin:8mm;}
+  .topbar,.tabs,.status-bar,.month-strip,.strip-extra,.rates-bar,
+  .day-list,.backup-container,.patients-container,.closing-container .toolbar,
+  .export-period,.legend-block{display:none!important;}
+  .tab-panel{display:none!important;}
+  .tab-panel.printing{display:block!important;}
+  .preview-scroll{overflow:visible;}
+  table.pgrid{font-size:9px;}
+  .month-preview-title{font-size:13px; font-weight:600;}
+  .closing-container{padding:0;}
+}
+
+/* ── DESKTOP BOOST ── */
+@media(min-width:700px){
+  .wrap{max-width:680px; margin:0 auto;}
+  .month-strip{grid-template-columns:repeat(6,1fr);}
+  .strip-extra{display:none;}
+  .rates-grid{grid-template-columns:repeat(4,1fr);}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="topbar">
+  <button class="nav-btn" id="prev-month">‹</button>
+  <h1 id="month-label" class="month-label"></h1>
+  <button class="nav-btn" id="next-month">›</button>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="agenda">Agenda</button>
+  <button class="tab-btn" data-tab="fechamento">Fechamento</button>
+  <button class="tab-btn" data-tab="pacientes">Pacientes</button>
+  <button class="tab-btn" data-tab="backup">Backup</button>
+</div>
+
+<div class="status-bar" id="status-bar"></div>
+
+<!-- AGENDA TAB -->
+<div class="tab-panel active" id="tab-agenda">
+  <div class="month-strip" id="month-strip"></div>
+  <div class="strip-extra" id="strip-extra"></div>
+  <details class="rates-bar">
+    <summary>Valores e percentuais de repasse</summary>
+    <div class="rates-grid">
+      <div class="rate-item"><label>NC — base / %</label><div class="inputs">
+        <input type="number" id="r-NC-base" step="0.5" min="0">
+        <input type="number" id="r-NC-pct" step="1" min="0" max="100">
+      </div></div>
+      <div class="rate-item"><label>MC — base / %</label><div class="inputs">
+        <input type="number" id="r-MC-base" step="0.5" min="0">
+        <input type="number" id="r-MC-pct" step="1" min="0" max="100">
+      </div></div>
+      <div class="rate-item"><label>NP — base / %</label><div class="inputs">
+        <input type="number" id="r-NP-base" step="0.5" min="0">
+        <input type="number" id="r-NP-pct" step="1" min="0" max="100">
+      </div></div>
+      <div class="rate-item"><label>MP — base / %</label><div class="inputs">
+        <input type="number" id="r-MP-base" step="0.5" min="0">
+        <input type="number" id="r-MP-pct" step="1" min="0" max="100">
+      </div></div>
+    </div>
+  </details>
+  <div class="day-list" id="day-list"></div>
+</div>
+
+<!-- FECHAMENTO TAB -->
+<div class="tab-panel" id="tab-fechamento">
+  <div class="closing-container">
+    <div class="toolbar">
+      <button class="btn-primary" id="export-xlsx-btn">Exportar Excel</button>
+      <button class="btn-primary" id="export-pdf-btn">Exportar PDF</button>
+    </div>
+    <div class="export-period">
+      <label>Período do relatório</label>
+      <div class="row">
+        <input type="month" id="period-from">
+        <span style="font-size:13px;color:var(--text2);">até</span>
+        <input type="month" id="period-to">
+        <button class="btn-secondary" id="preview-btn" style="padding:8px 12px;font-size:13px;">Atualizar</button>
+      </div>
+    </div>
+    <div id="closing-preview"></div>
+  </div>
+</div>
+
+<!-- PACIENTES TAB -->
+<div class="tab-panel" id="tab-pacientes">
+  <div class="patients-container">
+    <p style="font-size:13px;color:var(--text2);margin:0 0 10px;">
+      Pacientes registados ao longo dos atendimentos. Edite o tipo ou remova conforme necessário.
+    </p>
+    <div class="known-list" id="known-list"></div>
+  </div>
+</div>
+
+<!-- BACKUP TAB -->
+<div class="tab-panel" id="tab-backup">
+  <div class="backup-container">
+    <div class="backup-card">
+      <h3>Exportar backup completo</h3>
+      <p>Guarda todos os dados (todos os meses) num ficheiro JSON. Use para transferir para outro dispositivo ou guardar cópia de segurança.</p>
+      <button class="btn-primary" id="export-json-btn">Exportar backup (.json)</button>
+    </div>
+    <div class="backup-card">
+      <h3>Importar backup</h3>
+      <p>Repõe todos os dados a partir de um ficheiro JSON previamente exportado. Substitui os dados actuais.</p>
+      <label class="btn-secondary" style="display:inline-block;text-align:center;cursor:pointer;">
+        Importar backup (.json)
+        <input type="file" id="import-json-input" accept=".json" style="display:none;">
+      </label>
+    </div>
+    <div class="backup-card">
+      <h3>Limpar dados</h3>
+      <p>Apaga todos os registos de todos os meses. Esta acção não pode ser desfeita.</p>
+      <button class="btn-secondary" style="color:var(--danger);border-color:#f0c1c1;" id="reset-all-btn">Limpar tudo</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- BOTTOM SHEET -->
+<div class="sheet-overlay" id="sheet-overlay">
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <p class="sheet-title" id="sheet-title">Editar slot</p>
+
+    <button class="copy-week-btn" id="copy-week-btn">↩ Copiar paciente da semana anterior</button>
+
+    <div class="sheet-field">
+      <label>Nome do paciente</label>
+      <input type="text" id="sh-name" placeholder="Nome ou deixe em branco para vaga livre" autocomplete="off">
+      <div class="suggest-list" id="sh-suggest" style="display:none;"></div>
+    </div>
+    <div class="sheet-field">
+      <label>Tipo de tratamento</label>
+      <select id="sh-type">
+        <option value="NC">NC — Neurológico (convênio)</option>
+        <option value="MC">MC — Musculoesquelético (convênio)</option>
+        <option value="NP">NP — Particular Neurológico</option>
+        <option value="MP">MP — Particular Musculoesquelético</option>
+      </select>
+    </div>
+
+    <label class="presence-toggle">
+      <span>Presente</span>
+      <div class="toggle-switch">
+        <input type="checkbox" id="sh-present">
+        <div class="toggle-track"></div>
+      </div>
+    </label>
+
+    <div class="sheet-actions">
+      <button class="btn-clear" id="sh-clear">Limpar vaga</button>
+      <button class="btn-save" id="sh-save">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════
+//  CONSTANTES
+// ════════════════════════════════════════════════
+const MAX_HOURS = 8, DEFAULT_HOURS = 3, SPH = 4; // sessões por hora
+const DOW = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const HOLIDAYS_FIXED = { '06-04':'Feriado Municipal — Ponta Delgada', '06-10':'Feriado Nacional — Dia de Portugal' };
+const CLOSE_REASONS = ['Ausência — motivos pessoais/saúde','Feriado Municipal','Feriado Nacional','Outro'];
+
+const SIGLA_LABEL = {
+  NC:'Neurológico (convênio)', MC:'Musculoesquelético (convênio)',
+  NP:'Particular Neurológico', MP:'Particular Musculoesquelético'
+};
+const TYPE_TO_SIGLA = {neuro:'NC',musculo:'MC',pneuro:'NP',pmusculo:'MP'};
+const SIGLAS = ['NC','MC','NP','MP'];
+const CONV_SIGLAS = new Set(['NC','MC']);
+const PART_SIGLAS = new Set(['NP','MP']);
+
+const RATE_DEF = {
+  NC:{base:20,pct:0.40}, MC:{base:17,pct:0.30},
+  NP:{base:35,pct:1.00}, MP:{base:40,pct:1.00}
+};
+
+const SK_RATES   = 'fisio-rates-v5';
+const SK_PATIENTS= 'fisio-patients-v5';
+const SK_MONTH   = (y,m)=>`fisio-month-${y}-${String(m+1).padStart(2,'0')}-v5`;
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+let curYear, curMonth; // currently viewed month
+let monthState = {};   // dateStr -> {slots:[[{name,sigla,present}x4]x3], closed:null|string}
+let rates = {};
+let knownPatients = {}; // name -> {sigla, sessions:0}
+
+function fmtEUR(v){ return new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v)+' €'; }
+function fmtMon(y,m){ return new Date(y,m,1).toLocaleDateString('pt-PT',{month:'long',year:'numeric'}); }
+function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function emptySlot(){ return {name:'',sigla:'NC',present:false}; }
+function emptyDay(h){ const hrs=h||DEFAULT_HOURS; return {hours:hrs, slots:Array.from({length:hrs},()=>Array.from({length:SPH},()=>emptySlot())), closed:null}; }
+function resizeDayHours(day, newH){
+  // grow: adiciona horas vazias; shrink: remove do fim preservando dados
+  day.hours=newH;
+  while(day.slots.length < newH) day.slots.push(Array.from({length:SPH},()=>emptySlot()));
+  if(day.slots.length > newH) day.slots=day.slots.slice(0,newH);
+}
+function dateStr(y,m,d){ return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function holidayFor(y,m,d){ const k=`${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; return HOLIDAYS_FIXED[k]||null; }
+function isWeekend(dow){ return dow===0||dow===6; }
+function recurGroup(dow){ if(dow===1||dow===3||dow===5)return'A'; if(dow===2||dow===4)return'B'; return null; }
+function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+function ganho(sigla,n=1){ const r=rates[sigla]||RATE_DEF[sigla]; return r.base*r.pct*n; }
+
+// ════════════════════════════════════════════════
+//  PERSIST
+// ════════════════════════════════════════════════
+let saveTimer=null;
+function scheduleSave(){
+  setStatus('A guardar…');
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(doSave,400);
+}
+function doSave(){
+  try{
+    localStorage.setItem(SK_MONTH(curYear,curMonth), JSON.stringify(monthState));
+    localStorage.setItem(SK_RATES, JSON.stringify(rates));
+    localStorage.setItem(SK_PATIENTS, JSON.stringify(knownPatients));
+    setStatus('Guardado · '+new Date().toLocaleTimeString('pt-PT'));
+  }catch(e){ setStatus('Erro ao guardar — verifique o armazenamento do dispositivo'); }
+}
+function loadMonth(y,m){
+  try{
+    const raw=localStorage.getItem(SK_MONTH(y,m));
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+function loadGlobal(){
+  try{ rates=JSON.parse(localStorage.getItem(SK_RATES)||'null')||JSON.parse(JSON.stringify(RATE_DEF)); }
+  catch(e){ rates=JSON.parse(JSON.stringify(RATE_DEF)); }
+  try{ knownPatients=JSON.parse(localStorage.getItem(SK_PATIENTS)||'null')||{}; }
+  catch(e){ knownPatients={}; }
+}
+function saveGlobalNow(){
+  localStorage.setItem(SK_RATES, JSON.stringify(rates));
+  localStorage.setItem(SK_PATIENTS, JSON.stringify(knownPatients));
+}
+
+function setStatus(msg){ document.getElementById('status-bar').textContent=msg; }
+
+// ════════════════════════════════════════════════
+//  DAY STATE HELPERS
+// ════════════════════════════════════════════════
+function getDay(ds){
+  if(!monthState[ds]) monthState[ds]=emptyDay();
+  // compatibilidade com dados antigos sem campo hours
+  if(!monthState[ds].hours) monthState[ds].hours=monthState[ds].slots.length||DEFAULT_HOURS;
+  return monthState[ds];
+}
+
+// ════════════════════════════════════════════════
+//  RATES UI
+// ════════════════════════════════════════════════
+function syncRateInputs(){
+  SIGLAS.forEach(s=>{
+    const r=rates[s]||RATE_DEF[s];
+    document.getElementById(`r-${s}-base`).value=r.base;
+    document.getElementById(`r-${s}-pct`).value=Math.round(r.pct*100);
+  });
+}
+SIGLAS.forEach(s=>{
+  ['base','pct'].forEach(field=>{
+    const el=document.getElementById(`r-${s}-${field}`);
+    if(!el) return;
+    el.oninput=()=>{
+      if(!rates[s]) rates[s]={...RATE_DEF[s]};
+      if(field==='base') rates[s].base=parseFloat(el.value)||0;
+      else rates[s].pct=(parseFloat(el.value)||0)/100;
+      scheduleSave(); renderSummary();
+    };
+  });
+});
+
+// ════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════
+function goToMonth(y,m){
+  curYear=y; curMonth=m;
+  monthState=loadMonth(y,m);
+  document.getElementById('month-label').textContent=capitalize(fmtMon(y,m));
+  renderAll();
+}
+document.getElementById('prev-month').onclick=()=>{ let y=curYear,m=curMonth-1; if(m<0){m=11;y--;} goToMonth(y,m); };
+document.getElementById('next-month').onclick=()=>{ let y=curYear,m=curMonth+1; if(m>11){m=0;y++;} goToMonth(y,m); };
+
+// ════════════════════════════════════════════════
+//  SUMMARY STRIP
+// ════════════════════════════════════════════════
+function renderSummary(){
+  let confirmed=0, total=0, free=0;
+  const bySigla={NC:{n:0,v:0},MC:{n:0,v:0},NP:{n:0,v:0},MP:{n:0,v:0}};
+  const dim=daysInMonth(curYear,curMonth);
+  for(let d=1;d<=dim;d++){
+    const ds=dateStr(curYear,curMonth,d);
+    const day=monthState[ds];
+    if(!day) continue;
+    if(day.closed) continue;
+    const dayHours=day.hours||DEFAULT_HOURS;
+    day.slots.forEach(hr=>hr.forEach(sl=>{
+      if(sl.name && sl.present){ confirmed++; const g=ganho(sl.sigla); total+=g; bySigla[sl.sigla].n++; bySigla[sl.sigla].v+=g; }
+      if(!sl.name) free++;
+    }));
+  }
+  const cards=[
+    {l:'Confirmados',v:confirmed},{l:'Total',v:fmtEUR(total)},
+    {l:'Vagas livres',v:free},
+    {l:'NC',v:`${bySigla.NC.n} · ${fmtEUR(bySigla.NC.v)}`},
+    {l:'MC',v:`${bySigla.MC.n} · ${fmtEUR(bySigla.MC.v)}`},
+    {l:'NP+MP',v:`${bySigla.NP.n+bySigla.MP.n} · ${fmtEUR(bySigla.NP.v+bySigla.MP.v)}`},
+  ];
+  const strip=document.getElementById('month-strip');
+  const extra=document.getElementById('strip-extra');
+  strip.innerHTML=cards.slice(0,3).map(c=>`<div class="strip-card"><p class="lbl">${c.l}</p><p class="val">${c.v}</p></div>`).join('');
+  extra.innerHTML=cards.slice(3).map(c=>`<div class="strip-card"><p class="lbl">${c.l}</p><p class="val">${c.v}</p></div>`).join('');
+}
+
+// ════════════════════════════════════════════════
+//  DAY LIST
+// ════════════════════════════════════════════════
+const openDays={};
+function renderDayList(){
+  const container=document.getElementById('day-list');
+  container.innerHTML='';
+  const dim=daysInMonth(curYear,curMonth);
+  for(let d=1;d<=dim;d++){
+    const dow=new Date(curYear,curMonth,d).getDay();
+    const ds=dateStr(curYear,curMonth,d);
+    const holiday=holidayFor(curYear,curMonth,d);
+    const weekend=isWeekend(dow);
+    const day=getDay(ds);
+
+    const card=document.createElement('div');
+    card.className='day-card'+(weekend?' weekend':'')+(day.closed?' closed':'');
+
+    // HEADER
+    let confirmed=0, totalDay=0, vacantDay=0;
+    if(!day.closed && !weekend){
+      const dayHours=day.hours||DEFAULT_HOURS;
+      day.slots.forEach(hr=>hr.forEach(sl=>{
+        if(sl.name && sl.present){confirmed++;totalDay+=ganho(sl.sigla);}
+        if(!sl.name) vacantDay++;
+      }));
+    }
+    const totalSlots=(day.hours||DEFAULT_HOURS)*SPH;
+    const tag=holiday?`<span class="day-tag holiday">${holiday}</span>`:
+              weekend?`<span class="day-tag">Fim de semana</span>`:
+              day.closed?`<span class="day-tag closed-tag">Fechado</span>`:'';
+    const metaTxt=weekend||day.closed?'':
+      `<span class="day-meta">${confirmed}/${totalSlots} · ${fmtEUR(totalDay)}${vacantDay>0?' · '+vacantDay+' livres':''}</span>`;
+    const chevron=weekend||holiday?'':` <span class="day-chevron">▸</span>`;
+
+    card.innerHTML=`<div class="day-header">
+      <span class="day-date">${d} ${DOW[dow]}</span>${tag}${metaTxt}${chevron}
+    </div><div class="day-body"></div>`;
+
+    if(!weekend && !holiday){
+      card.querySelector('.day-header').onclick=()=>{
+        const wasOpen=openDays[ds];
+        openDays[ds]=!wasOpen;
+        card.classList.toggle('open',!wasOpen);
+        if(!wasOpen) renderDayBody(card.querySelector('.day-body'),ds,dow);
+      };
+      if(openDays[ds]){
+        card.classList.add('open');
+        renderDayBody(card.querySelector('.day-body'),ds,dow);
+      }
+    }
+    container.appendChild(card);
+  }
+}
+
+function renderDayBody(body,ds,dow){
+  const day=getDay(ds);
+  body.innerHTML='';
+
+  // HOURS SELECTOR
+  const hoursRow=document.createElement('div');
+  hoursRow.style.cssText='display:flex;align-items:center;gap:10px;margin-bottom:10px;margin-top:8px;';
+  const hoursLbl=document.createElement('span');
+  hoursLbl.style.cssText='font-size:13px;color:var(--text2);';
+  hoursLbl.textContent='Horas de atendimento:';
+  const hoursSel=document.createElement('select');
+  hoursSel.style.cssText='padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-weight:600;background:var(--card);';
+  for(let i=1;i<=MAX_HOURS;i++){
+    const opt=document.createElement('option');
+    opt.value=i; opt.textContent=`${i} hora${i>1?'s':''}`;
+    if(i===(day.hours||DEFAULT_HOURS)) opt.selected=true;
+    hoursSel.appendChild(opt);
+  }
+  hoursSel.onchange=()=>{
+    resizeDayHours(day, parseInt(hoursSel.value));
+    scheduleSave();
+    renderDayBody(body,ds,dow);
+  };
+  hoursRow.appendChild(hoursLbl); hoursRow.appendChild(hoursSel);
+  body.appendChild(hoursRow);
+
+  // CLOSE DAY CONTROLS
+  if(!day.closed){
+    const closeRow=document.createElement('div');
+    closeRow.className='close-day-row';
+    const sel=document.createElement('select');
+    sel.innerHTML=CLOSE_REASONS.map(r=>`<option>${r}</option>`).join('');
+    sel.style.cssText='flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:var(--card)';
+    const closeBtn=document.createElement('button');
+    closeBtn.textContent='Fechar dia';
+    closeBtn.style.cssText='padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--danger-bg);color:var(--danger);font-size:13px;cursor:pointer;';
+    closeBtn.onclick=()=>{ day.closed=sel.value; scheduleSave(); renderDay(ds,dow); renderSummary(); };
+    closeRow.appendChild(sel); closeRow.appendChild(closeBtn);
+    body.appendChild(closeRow);
+  }
+
+  if(day.closed){
+    const cr=document.createElement('div');
+    cr.className='closed-reason';
+    cr.innerHTML=`<span>🔒 ${day.closed}</span>`;
+    const rb=document.createElement('button');
+    rb.className='reopen-btn'; rb.textContent='Reabrir dia';
+    rb.onclick=()=>{ day.closed=null; scheduleSave(); renderDay(ds,dow); renderSummary(); };
+    cr.appendChild(rb); body.appendChild(cr); return;
+  }
+
+  // HOURS
+  const activeHours=day.hours||DEFAULT_HOURS;
+  for(let h=0;h<activeHours;h++){
+    const sec=document.createElement('div'); sec.className='hour-section';
+    const hl=document.createElement('div'); hl.className='hour-label';
+    hl.textContent=`Hora ${h+1}`;
+    const sl=document.createElement('div'); sl.className='slots-list';
+    for(let s=0;s<SPH;s++){
+      sl.appendChild(buildSlotCard(ds,h,s,dow));
+    }
+    sec.appendChild(hl); sec.appendChild(sl); body.appendChild(sec);
+  }
+}
+
+function renderDay(ds,dow){
+  // re-render the open day card body without rebuilding entire list
+  const body=document.querySelector(`.day-card.open .day-body`);
+  if(body) renderDayBody(body,ds,dow);
+  renderSummary();
+}
+
+function buildSlotCard(ds,h,s,dow){
+  const day=getDay(ds);
+  const slot=day.slots[h][s];
+  const card=document.createElement('div');
+  const filled=!!slot.name;
+  card.className='slot-card'+(filled?' filled':'')+(slot.present?' present':'');
+
+  const num=document.createElement('span'); num.className='slot-num'; num.textContent=s+1;
+  const info=document.createElement('div'); info.className='slot-info';
+
+  if(filled){
+    info.innerHTML=`<p class="slot-name">${slot.name}</p>
+      <span class="slot-type-pill pill-${slot.sigla}">${slot.sigla} — ${SIGLA_LABEL[slot.sigla]}</span>`;
+  }else{
+    info.innerHTML=`<span class="slot-empty">Vaga livre — toque para adicionar</span>`;
+  }
+
+  const actions=document.createElement('div'); actions.className='slot-actions';
+  if(filled){
+    const badge=document.createElement('span');
+    badge.className='slot-present-badge';
+    badge.textContent=slot.present?'✓ Presente':'Faltou';
+    actions.appendChild(badge);
+    if(slot.present){
+      const v=document.createElement('span'); v.className='slot-value';
+      v.textContent=fmtEUR(ganho(slot.sigla));
+      actions.appendChild(v);
+    }
+  }
+
+  card.appendChild(num); card.appendChild(info); card.appendChild(actions);
+  card.onclick=()=>openSheet(ds,h,s,dow);
+  return card;
+}
+
+// ════════════════════════════════════════════════
+//  BOTTOM SHEET
+// ════════════════════════════════════════════════
+let sheetCtx={ds:null,h:null,s:null,dow:null};
+
+function openSheet(ds,h,s,dow){
+  sheetCtx={ds,h,s,dow};
+  const day=getDay(ds);
+  const slot=day.slots[h][s];
+
+  document.getElementById('sheet-title').textContent=`Hora ${h+1} · Posição ${s+1}`;
+  document.getElementById('sh-name').value=slot.name||'';
+  document.getElementById('sh-type').value=slot.sigla||'NC';
+  document.getElementById('sh-present').checked=slot.present||false;
+  renderSuggestions(slot.name||'');
+
+  // copy-week button
+  const prevSlot=getPreviousWeekSlot(ds,h,s);
+  const copyBtn=document.getElementById('copy-week-btn');
+  if(prevSlot && prevSlot.name){
+    copyBtn.style.display='block';
+    copyBtn.textContent=`↩ Copiar da semana anterior: ${prevSlot.name} (${prevSlot.sigla})`;
+    copyBtn.onclick=()=>{
+      document.getElementById('sh-name').value=prevSlot.name;
+      document.getElementById('sh-type').value=prevSlot.sigla;
+      renderSuggestions(prevSlot.name);
+    };
+  }else{ copyBtn.style.display='none'; }
+
+  document.getElementById('sheet-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('sh-name').focus(),100);
+}
+
+function getPreviousWeekSlot(ds,h,s){
+  const dt=new Date(ds+'T00:00:00');
+  dt.setDate(dt.getDate()-7);
+  const prevDs=dateStr(dt.getFullYear(),dt.getMonth(),dt.getDate());
+  const prevMonth=loadMonth(dt.getFullYear(),dt.getMonth());
+  if(!prevMonth[prevDs]) return null;
+  return prevMonth[prevDs].slots[h][s]||null;
+}
+
+function closeSheet(){ document.getElementById('sheet-overlay').classList.remove('open'); }
+
+document.getElementById('sheet-overlay').onclick=e=>{ if(e.target===e.currentTarget) closeSheet(); };
+
+document.getElementById('sh-save').onclick=()=>{
+  const {ds,h,s,dow}=sheetCtx;
+  const day=getDay(ds);
+  const name=document.getElementById('sh-name').value.trim();
+  const sigla=document.getElementById('sh-type').value;
+  const present=document.getElementById('sh-present').checked;
+  day.slots[h][s]={name,sigla,present:name?present:false};
+  if(name){
+    if(!knownPatients[name]) knownPatients[name]={sigla,sessions:0};
+    else knownPatients[name].sigla=sigla;
+    saveGlobalNow();
+    renderKnownList();
+  }
+  closeSheet();
+  scheduleSave();
+  // re-render the open day
+  const openCard=document.querySelector('.day-card.open');
+  if(openCard) renderDayBody(openCard.querySelector('.day-body'),ds,dow);
+  renderSummary();
+};
+
+document.getElementById('sh-clear').onclick=()=>{
+  const {ds,h,s,dow}=sheetCtx;
+  getDay(ds).slots[h][s]=emptySlot();
+  closeSheet(); scheduleSave();
+  const openCard=document.querySelector('.day-card.open');
+  if(openCard) renderDayBody(openCard.querySelector('.day-body'),ds,dow);
+  renderSummary();
+};
+
+// SUGGESTIONS
+document.getElementById('sh-name').oninput=e=>renderSuggestions(e.target.value);
+function renderSuggestions(query){
+  const box=document.getElementById('sh-suggest');
+  const q=query.toLowerCase().trim();
+  const matches=Object.entries(knownPatients)
+    .filter(([n])=>!q||n.toLowerCase().includes(q))
+    .slice(0,8);
+  if(!matches.length||!query){ box.style.display='none'; return; }
+  box.style.display='block';
+  box.innerHTML=matches.map(([n,p])=>`
+    <div class="suggest-item" data-name="${n}" data-sigla="${p.sigla}">
+      <span class="sname">${n}</span>
+      <span class="slot-type-pill pill-${p.sigla}">${p.sigla}</span>
+    </div>`).join('');
+  box.querySelectorAll('.suggest-item').forEach(item=>{
+    item.onclick=()=>{
+      document.getElementById('sh-name').value=item.dataset.name;
+      document.getElementById('sh-type').value=item.dataset.sigla;
+      box.style.display='none';
+    };
+  });
+}
+
+// ════════════════════════════════════════════════
+//  KNOWN PATIENTS TAB
+// ════════════════════════════════════════════════
+function renderKnownList(){
+  const list=document.getElementById('known-list');
+  const entries=Object.entries(knownPatients).sort((a,b)=>a[0].localeCompare(b[0]));
+  if(!entries.length){ list.innerHTML='<p style="font-size:13px;color:var(--text3)">Nenhum paciente registado ainda.</p>'; return; }
+  list.innerHTML=entries.map(([name,p])=>`
+    <div class="known-item">
+      <div class="known-item-info">
+        <div class="known-item-name">${name}</div>
+        <select style="font-size:12px;border:1px solid var(--border);border-radius:6px;padding:3px 6px;margin-top:2px;" data-pname="${name}">
+          ${SIGLAS.map(s=>`<option value="${s}" ${p.sigla===s?'selected':''}>${s} — ${SIGLA_LABEL[s]}</option>`).join('')}
+        </select>
+      </div>
+      <button class="del-btn" data-pname="${name}">✕</button>
+    </div>`).join('');
+  list.querySelectorAll('select[data-pname]').forEach(sel=>{
+    sel.onchange=()=>{ knownPatients[sel.dataset.pname].sigla=sel.value; saveGlobalNow(); };
+  });
+  list.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.onclick=()=>{ delete knownPatients[btn.dataset.pname]; saveGlobalNow(); renderKnownList(); };
+  });
+}
+
+// ════════════════════════════════════════════════
+//  FECHAMENTO
+// ════════════════════════════════════════════════
+function buildClosingData(fromYM, toYM){
+  // fromYM/toYM = {year, month}
+  const months=[];
+  let y=fromYM.year,m=fromYM.month;
+  while(y<toYM.year||(y===toYM.year&&m<=toYM.month)){
+    months.push({year:y,month:m});
+    m++; if(m>11){m=0;y++;}
+  }
+
+  const result=[];
+  months.forEach(({year,month})=>{
+    const ms=loadMonth(year,month);
+    const dim=daysInMonth(year,month);
+    // patientKey -> {name,sigla,days:{1:{},2:{},...},nSessions,total}
+    const byPatient={};
+    const dayMeta={};
+
+    for(let d=1;d<=dim;d++){
+      const dow=new Date(year,month,d).getDay();
+      const ds=dateStr(year,month,d);
+      const holiday=holidayFor(year,month,d);
+      const weekend=isWeekend(dow);
+      const dayData=ms[ds];
+      const closed=dayData?.closed||null;
+      dayMeta[d]={dow,holiday,weekend,closed,rg:recurGroup(dow)};
+    }
+
+    // collect all patients appearing in this month
+    for(let d=1;d<=dim;d++){
+      const ds=dateStr(year,month,d);
+      const dayData=ms[ds];
+      if(!dayData||dayData.closed||dayMeta[d].weekend||dayMeta[d].holiday) continue;
+      dayData.slots.forEach(hr=>hr.forEach(sl=>{
+        if(!sl.name) return;
+        if(!byPatient[sl.name]) byPatient[sl.name]={name:sl.name,sigla:sl.sigla,daysPresent:[],nSessions:0,total:0};
+        if(sl.present){
+          byPatient[sl.name].daysPresent.push(d);
+          byPatient[sl.name].nSessions++;
+          byPatient[sl.name].total+=ganho(sl.sigla);
+        }
+      }));
+    }
+
+    // collect all allocated patients to know their recurrence group for "/" logic
+    const patientGroups={};
+    for(let d=1;d<=dim;d++){
+      const ds=dateStr(year,month,d);
+      const dayData=ms[ds];
+      if(!dayData) continue;
+      const rg=dayMeta[d].rg;
+      if(!rg) continue;
+      dayData.slots.forEach(hr=>hr.forEach(sl=>{
+        if(!sl.name) return;
+        if(!patientGroups[sl.name]) patientGroups[sl.name]={A:0,B:0};
+        patientGroups[sl.name][rg]++;
+      }));
+    }
+    // infer dominant group
+    const patientGroup={};
+    Object.entries(patientGroups).forEach(([name,counts])=>{
+      patientGroup[name]=counts.A>=counts.B?'A':'B';
+    });
+
+    // build day marks for each patient
+    Object.values(byPatient).forEach(p=>{
+      p.dayMarks={};
+      const pg=patientGroup[p.name]||null;
+      const isConv=CONV_SIGLAS.has(p.sigla);
+      for(let d=1;d<=dim;d++){
+        const meta=dayMeta[d];
+        if(meta.weekend){ p.dayMarks[d]='W'; continue; }
+        if(meta.holiday){ p.dayMarks[d]='H'; continue; }
+        if(meta.closed){ p.dayMarks[d]='C'; continue; }
+        const isPresent=p.daysPresent.includes(d);
+        if(isPresent){ p.dayMarks[d]='P'; continue; }
+        p.dayMarks[d]='/';
+      }
+      p.total=Number(p.total.toFixed(2));
+    });
+
+    const rows=Object.values(byPatient);
+    rows.sort((a,b)=>{
+      const ai=SIGLAS.indexOf(a.sigla),bi=SIGLAS.indexOf(b.sigla);
+      return ai!==bi?ai-bi:a.name.localeCompare(b.name);
+    });
+    const convenio=rows.filter(r=>CONV_SIGLAS.has(r.sigla));
+    const particular=rows.filter(r=>PART_SIGLAS.has(r.sigla));
+
+    result.push({year,month,dim,dayMeta,convenio,particular});
+  });
+  return result;
+}
+
+function monthGridHTML(mdata){
+  const {year,month,dim,dayMeta,convenio,particular}=mdata;
+  const days=Array.from({length:dim},(_,i)=>i+1);
+  const title=capitalize(fmtMon(year,month));
+
+  function headerCell(d){ const meta=dayMeta[d]; return `<th class="${meta.weekend?'dw':meta.holiday?'dh':''}">${d}</th>`; }
+  function bodyCell(mark){
+    if(mark==='P') return `<td class="dp">P</td>`;
+    if(mark==='W') return `<td class="dw"></td>`;
+    if(mark==='H') return `<td class="dh"></td>`;
+    if(mark==='C') return `<td class="dc">Fech.</td>`;
+    return `<td>/</td>`;
+  }
+  function row(p){ return `<tr><td class="nc">${p.name}</td><td class="tc">${p.sigla}</td>${days.map(d=>bodyCell(p.dayMarks[d])).join('')}<td>${p.nSessions}</td><td>${fmtEUR(p.total)}</td></tr>`; }
+  const nc=days.length;
+  const totalConv=convenio.reduce((a,r)=>a+r.total,0);
+  const totalPart=particular.reduce((a,r)=>a+r.total,0);
+  const totalAll=totalConv+totalPart;
+
+  return `<div class="month-preview">
+  <p class="month-preview-title">${title}</p>
+  <div class="preview-scroll">
+  <table class="pgrid"><thead><tr>
+    <th class="nc">Nome</th><th class="tc">Tipo</th>
+    ${days.map(headerCell).join('')}
+    <th>Sessões</th><th>Total (€)</th>
+  </tr></thead><tbody>
+  <tr class="sec"><td colspan="${nc+4}">CONVÊNIO</td></tr>
+  ${convenio.length?convenio.map(row).join(''):'<tr><td colspan="'+(nc+4)+'" style="text-align:left;color:var(--text3);font-style:italic;">Sem registos</td></tr>'}
+  <tr class="div-row"><td colspan="${nc+4}"></td></tr>
+  <tr class="sec"><td colspan="${nc+4}">PARTICULARES</td></tr>
+  ${particular.length?particular.map(row).join(''):'<tr><td colspan="'+(nc+4)+'" style="text-align:left;color:var(--text3);font-style:italic;">Sem registos</td></tr>'}
+  <tr class="tot"><td colspan="${nc+2}">TOTAL GERAL</td><td colspan="2">${fmtEUR(totalAll)}</td></tr>
+  </tbody></table></div></div>`;
+}
+
+function legendHTML(){
+  const rateRows=SIGLAS.map(s=>{const r=rates[s]||RATE_DEF[s];return`<tr><td><span class="slot-type-pill pill-${s}">${s}</span></td><td>${SIGLA_LABEL[s]}</td><td>${fmtEUR(r.base)}</td><td>${Math.round(r.pct*100)}%</td><td>${fmtEUR(r.base*r.pct)}</td></tr>`;}).join('');
+  return `<div class="legend-block">
+  <h3>Legenda</h3>
+  <div class="legend-row"><div class="legend-dot" style="background:var(--success-bg);border:1px solid #b2ddc8;"></div><span><b>P</b> — Sessão realizada</span></div>
+  <div class="legend-row"><div class="legend-dot" style="background:#fff;border:1px solid var(--border);"></div><span><b>/</b> — Sem sessão neste dia</span></div>
+  <div class="legend-row"><div class="legend-dot" style="background:#eaeaea;"></div><span>Fim de semana</span></div>
+  <div class="legend-row"><div class="legend-dot" style="background:var(--holiday-bg);"></div><span>Feriado</span></div>
+  <div class="legend-row"><div class="legend-dot" style="background:var(--closed-bg);border:1px solid var(--border);"></div><span>Dia fechado</span></div>
+  <table class="pgrid" style="margin-top:10px;font-size:12px;">
+    <thead><tr><th>Sigla</th><th>Tipo</th><th>Base (€)</th><th>% repasse</th><th>Ganho/sessão</th></tr></thead>
+    <tbody>${rateRows}</tbody>
+  </table></div>`;
+}
+
+function getSelectedPeriod(){
+  const fromEl=document.getElementById('period-from');
+  const toEl=document.getElementById('period-to');
+  const parseYM=v=>v?{year:parseInt(v.split('-')[0]),month:parseInt(v.split('-')[1])-1}:null;
+  const from=parseYM(fromEl.value)||{year:curYear,month:curMonth};
+  const to=parseYM(toEl.value)||{year:curYear,month:curMonth};
+  return {from,to};
+}
+
+function renderClosingPreview(){
+  const {from,to}=getSelectedPeriod();
+  const data=buildClosingData(from,to);
+  let html=data.map(monthGridHTML).join('');
+  html+=legendHTML();
+  document.getElementById('closing-preview').innerHTML=html;
+}
+
+document.getElementById('preview-btn').onclick=renderClosingPreview;
+
+// ════════════════════════════════════════════════
+//  XLSX EXPORT
+// ════════════════════════════════════════════════
+function exportXLSX(){
+  const {from,to}=getSelectedPeriod();
+  const data=buildClosingData(from,to);
+  const wb=XLSX.utils.book_new();
+
+  data.forEach(mdata=>{
+    const {year,month,dim,dayMeta,convenio,particular}=mdata;
+    const days=Array.from({length:dim},(_,i)=>i+1);
+    const aoa=[];
+    const hdr=['Nome','Tipo',...days,'Sessões','Total (€)'];
+    aoa.push(hdr);
+    const addSection=(label,rows)=>{
+      aoa.push([label]);
+      if(!rows.length){ aoa.push(['Sem registos']); return; }
+      rows.forEach(p=>{
+        const cells=days.map(d=>{
+          const mk=p.dayMarks[d];
+          return mk==='P'?'P':mk==='W'?'':mk==='H'?'':mk==='C'?'Fech.':'/';
+        });
+        aoa.push([p.name,p.sigla,...cells,p.nSessions,p.total]);
+      });
+    };
+    addSection('CONVÊNIO',convenio);
+    aoa.push([]);
+    addSection('PARTICULARES',particular);
+    const tot=[...convenio,...particular].reduce((a,r)=>a+r.total,0);
+    aoa.push(['TOTAL GERAL',...new Array(days.length+1).fill(''),Number(tot.toFixed(2))]);
+
+    const ws=XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols']=[{wch:20},{wch:7},...days.map(()=>({wch:4})),{wch:9},{wch:11}];
+    ws['!pageSetup']={orientation:'landscape',fitToWidth:1,fitToHeight:0};
+    XLSX.utils.book_append_sheet(wb,ws,capitalize(fmtMon(year,month)).slice(0,28));
+  });
+
+  const legendAoa=[['Sigla','Tipo','Base (€)','% repasse','Ganho/sessão (€)']];
+  SIGLAS.forEach(s=>{ const r=rates[s]||RATE_DEF[s]; legendAoa.push([s,SIGLA_LABEL[s],r.base,Math.round(r.pct*100)+'%',Number((r.base*r.pct).toFixed(2))]); });
+  legendAoa.push([]);
+  legendAoa.push(['P','Sessão realizada']); legendAoa.push(['/','Sem sessão neste dia']);
+  legendAoa.push(['(cinza)','Fim de semana']); legendAoa.push(['(vermelho)','Feriado']); legendAoa.push(['Fech.','Dia fechado']);
+  const wsL=XLSX.utils.aoa_to_sheet(legendAoa);
+  wsL['!cols']=[{wch:10},{wch:30},{wch:12},{wch:12},{wch:16}];
+  XLSX.utils.book_append_sheet(wb,wsL,'Legenda');
+  XLSX.writeFile(wb,`fisioterapia_${from.year}-${String(from.month+1).padStart(2,'0')}_a_${to.year}-${String(to.month+1).padStart(2,'0')}.xlsx`);
+}
+
+function exportPDF(){
+  renderClosingPreview();
+  const panel=document.getElementById('tab-fechamento');
+  panel.classList.add('printing');
+  setTimeout(()=>{ window.print(); panel.classList.remove('printing'); },200);
+}
+
+document.getElementById('export-xlsx-btn').onclick=exportXLSX;
+document.getElementById('export-pdf-btn').onclick=exportPDF;
+
+// ════════════════════════════════════════════════
+//  BACKUP
+// ════════════════════════════════════════════════
+document.getElementById('export-json-btn').onclick=()=>{
+  // collect all fisio-month keys
+  const all={rates,knownPatients,months:{}};
+  for(let i=0;i<localStorage.length;i++){
+    const k=localStorage.key(i);
+    if(k&&k.startsWith('fisio-month-')) try{ all.months[k]=JSON.parse(localStorage.getItem(k)); }catch(e){}
+  }
+  const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='backup_fisioterapia.json'; a.click();
+  URL.revokeObjectURL(url);
+};
+
+document.getElementById('import-json-input').onchange=e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(d.rates) localStorage.setItem(SK_RATES,JSON.stringify(d.rates));
+      if(d.knownPatients) localStorage.setItem(SK_PATIENTS,JSON.stringify(d.knownPatients));
+      if(d.months) Object.entries(d.months).forEach(([k,v])=>localStorage.setItem(k,JSON.stringify(v)));
+      loadGlobal();
+      monthState=loadMonth(curYear,curMonth);
+      syncRateInputs();
+      renderAll();
+      setStatus('Backup importado com sucesso');
+    }catch(err){ setStatus('Erro ao importar — verifique o ficheiro'); }
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById('reset-all-btn').onclick=()=>{
+  if(!confirm('Apagar todos os dados de todos os meses? Esta acção é irreversível.')) return;
+  const keys=[];
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('fisio-')) keys.push(k); }
+  keys.forEach(k=>localStorage.removeItem(k));
+  loadGlobal(); monthState={};
+  syncRateInputs(); renderAll();
+  setStatus('Todos os dados foram apagados');
+};
+
+// ════════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='fechamento') renderClosingPreview();
+    if(btn.dataset.tab==='pacientes') renderKnownList();
+  };
+});
+
+// ════════════════════════════════════════════════
+//  PERIOD DEFAULTS
+// ════════════════════════════════════════════════
+function setPeriodDefaults(){
+  const ym=(y,m)=>`${y}-${String(m+1).padStart(2,'0')}`;
+  document.getElementById('period-from').value=ym(curYear,curMonth);
+  document.getElementById('period-to').value=ym(curYear,curMonth);
+}
+
+// ════════════════════════════════════════════════
+//  RENDER ALL
+// ════════════════════════════════════════════════
+function renderAll(){
+  renderSummary();
+  renderDayList();
+  renderKnownList();
+}
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+(function init(){
+  loadGlobal();
+  const now=new Date();
+  curYear=now.getFullYear(); curMonth=now.getMonth();
+  monthState=loadMonth(curYear,curMonth);
+  document.getElementById('month-label').textContent=capitalize(fmtMon(curYear,curMonth));
+  syncRateInputs();
+  setPeriodDefaults();
+  renderAll();
+  setStatus('Pronto');
+})();
+</script>
+</body>
+</html>
